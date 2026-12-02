@@ -508,12 +508,9 @@ while [ "$attempts" -lt 15 ]; do
 done
 ```
 
-7. Copying the KUBECONFIG file from the RKE2 cluster under the hood of Harvester
+7. Copying the RKE2 kubeconfig from Harvester
 
-```console
-sudo sshpass -p "${password}" ssh -oStrictHostKeyChecking=no "rancher@192.168.122.120" "sudo cat /etc/rancher/rke2/rke2.yaml" > /tmp/rke2.yaml
-sudo sed -i "/certificate-authority-data:/c\\    insecure-skip-tls-verify: true" /tmp/rke2.yaml
-```
+The script copies the kubeconfig over SSH into a temporary file, updates the TLS setting for external access, and moves the file into place at `/tmp/rke2.yaml`. A failed or empty copy stops the deployment and preserves any previous kubeconfig.
 
 8. Creating additional disks if `data_disk_count` variable is > 1
 
