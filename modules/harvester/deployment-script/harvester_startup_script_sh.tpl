@@ -60,7 +60,6 @@ done
   kubeconfig=/tmp/rke2.yaml
   tmp_kubeconfig=$(mktemp "$kubeconfig.XXXXXX") || exit 1
   trap 'rm -f -- "$tmp_kubeconfig"' EXIT
-
   if ! sudo sshpass -p "${password}" ssh -oStrictHostKeyChecking=no "rancher@192.168.122.120" \
     "sudo cat /etc/rancher/rke2/rke2.yaml" > "$tmp_kubeconfig"; then
     echo "Failed to copy the RKE2 kubeconfig from the Harvester VM." >&2
@@ -70,7 +69,6 @@ done
     echo "The Harvester VM returned an empty RKE2 kubeconfig." >&2
     exit 1
   fi
-
   sed -i "/certificate-authority-data:/c\\    insecure-skip-tls-verify: true" "$tmp_kubeconfig" &&
     mv -fT -- "$tmp_kubeconfig" "$kubeconfig"
 ) || exit 1
