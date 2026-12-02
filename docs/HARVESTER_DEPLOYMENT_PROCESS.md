@@ -135,10 +135,9 @@ echo "$${!VAR_ROOTFS}  /srv/www/harvester/harvester-${version}-rootfs-amd64.squa
 sudo curl -L -o /srv/www/harvester/harvester-${version}-amd64.iso \
     https://releases.rancher.com/harvester/${version}/harvester-${version}-amd64.iso
 echo "$${!VAR_ISO}  /srv/www/harvester/harvester-${version}-amd64.iso" | sha512sum -c -
-touch /tmp/harvester_download_done
 ```
 
-This portion of the script downloads Harvester boot and installation files, storing them in `/srv/www/harvester/`. A flag file (`/tmp/harvester_download_done`) marks completion.  
+This portion of the script downloads Harvester boot and installation files, storing them in `/srv/www/harvester/`.  
 
 3. Disk partitioning
 
@@ -172,7 +171,12 @@ for i in $(seq 1 "${count}"); do
   fi
 done
 echo "Configuration completed successfully for ${count} disks."
+
+# Readiness marker for Terraform: written only after the downloads are verified and all data disks are mounted
+touch /tmp/harvester_download_done
 ```
+
+Only after every data disk is partitioned, formatted and mounted does the script create the flag file (`/tmp/harvester_download_done`). Terraform waits for this file (up to 60 minutes) before copying the nested VM files and starting the Harvester nodes; on timeout it fails and points to `/var/log/harvester-install.log` on the host.
 
 The final part of the script partitions, formats, and mounts a specified number of disks (`${count}`), appending them to `/etc/fstab` for persistence. If a disk is missing, the script exits with an error.  
 

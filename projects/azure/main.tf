@@ -133,7 +133,7 @@ resource "null_resource" "harvester_iso_download_checking" {
   depends_on = [data.local_file.ssh_private_key]
   provisioner "remote-exec" {
     inline = [
-      "while true; do [ -f '/tmp/harvester_download_done' ] && break || echo 'The download of the Harvester ISO is not yet complete. Checking again in 30 seconds...' && sleep 30; done"
+      "for i in $(seq 1 120); do [ -f '/tmp/harvester_download_done' ] && exit 0; echo 'Host bootstrap (Harvester ISO download and data disk setup) is not yet complete. Checking again in 30 seconds...'; sleep 30; done; echo 'Timed out after 60 minutes waiting for host bootstrap. Check /var/log/harvester-install.log on the host.' >&2; exit 1"
     ]
     connection {
       type        = "ssh"
