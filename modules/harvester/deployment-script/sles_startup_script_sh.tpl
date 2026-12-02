@@ -152,7 +152,6 @@ echo "$${!VAR_ROOTFS}  /srv/www/harvester/harvester-${version}-rootfs-amd64.squa
 sudo curl -L -o /srv/www/harvester/harvester-${version}-amd64.iso \
     https://releases.rancher.com/harvester/${version}/harvester-${version}-amd64.iso
 echo "$${!VAR_ISO}  /srv/www/harvester/harvester-${version}-amd64.iso" | sha512sum -c -
-touch /tmp/harvester_download_done
 
 # Disk partitioning
 for i in $(seq 1 "${count}"); do
@@ -183,3 +182,6 @@ for i in $(seq 1 "${count}"); do
   fi
 done
 echo "Configuration completed successfully for ${count} disks."
+
+# Readiness marker for Terraform: written only after the downloads are verified and all data disks are mounted
+touch /tmp/harvester_download_done
