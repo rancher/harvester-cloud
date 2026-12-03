@@ -55,9 +55,23 @@ while [ "$attempts" -lt 15 ]; do
   sleep 2
 done
 
-# Copying the KUBECONFIG file from the RKE2 cluster under the hood of Harvester
-sudo sshpass -p "${password}" ssh -oStrictHostKeyChecking=no "rancher@192.168.122.120" "sudo cat /etc/rancher/rke2/rke2.yaml" > /tmp/rke2.yaml
-sudo sed -i "/certificate-authority-data:/c\\    insecure-skip-tls-verify: true" /tmp/rke2.yaml
+# Keep the previous kubeconfig until the new copy is ready.
+(
+  kubeconfig=/tmp/rke2.yaml
+  tmp_kubeconfig=$(mktemp "$kubeconfig.XXXXXX") || exit 1
+  trap 'rm -f -- "$tmp_kubeconfig"' EXIT
+  if ! sudo sshpass -p "${password}" ssh -oStrictHostKeyChecking=no "rancher@192.168.122.120" \
+    "sudo cat /etc/rancher/rke2/rke2.yaml" > "$tmp_kubeconfig"; then
+    echo "Failed to copy the RKE2 kubeconfig from the Harvester VM." >&2
+    exit 1
+  fi
+  if [ ! -s "$tmp_kubeconfig" ]; then
+    echo "The Harvester VM returned an empty RKE2 kubeconfig." >&2
+    exit 1
+  fi
+  sed -i "/certificate-authority-data:/c\\    insecure-skip-tls-verify: true" "$tmp_kubeconfig" &&
+    mv -fT -- "$tmp_kubeconfig" "$kubeconfig"
+) || exit 1
 
 # Creating additional disks if `data_disk_count` variable is > 1
 if [ ${data_disk_count} -gt 1 ]; then
