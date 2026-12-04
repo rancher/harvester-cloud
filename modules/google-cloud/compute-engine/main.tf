@@ -172,9 +172,10 @@ resource "google_compute_instance" "default" {
   tags         = ["${var.prefix}"]
   labels       = local.common_labels
   scheduling {
-    preemptible        = var.spot_instance
-    provisioning_model = var.spot_instance ? "SPOT" : "STANDARD"
-    automatic_restart  = var.spot_instance ? false : true
+    preemptible                 = var.spot_instance
+    provisioning_model          = var.spot_instance ? "SPOT" : "STANDARD"
+    automatic_restart           = var.spot_instance ? false : true
+    instance_termination_action = var.spot_instance ? "STOP" : null
   }
   boot_disk {
     initialize_params {
@@ -218,9 +219,11 @@ resource "google_compute_instance" "default" {
   }
 }
 
-resource "null_resource" "cleanup_certified_vhd" {
+resource "terraform_data" "cleanup_certified_image" {
   depends_on = [google_compute_instance.default]
+  input      = "${path.cwd}/${local.certified_image_name}"
   provisioner "local-exec" {
-    command = "rm ${path.cwd}/${local.certified_image_name}"
+    when    = destroy
+    command = "rm -f \"${self.input}\""
   }
 }
