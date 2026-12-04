@@ -86,10 +86,11 @@ resource "null_resource" "download_image" {
 }
 
 resource "digitalocean_custom_image" "upload_certified_image" {
-  depends_on = [null_resource.download_image]
-  name       = "${var.prefix}-opensuse-certified-img"
-  url        = local.certified_image_url
-  regions    = [var.region]
+  depends_on   = [null_resource.download_image]
+  name         = "${var.prefix}-opensuse-certified-img"
+  url          = local.certified_image_url
+  regions      = [var.region]
+  distribution = "openSUSE"
 }
 
 resource "digitalocean_droplet" "nodes" {
