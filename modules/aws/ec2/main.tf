@@ -2,7 +2,7 @@ locals {
   letters              = ["b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p"]
   private_ssh_key_path = var.ssh_private_key_path == null ? "${path.cwd}/${var.prefix}-ssh_private_key.pem" : var.ssh_private_key_path
   public_ssh_key_path  = var.ssh_public_key_path == null ? "${path.cwd}/${var.prefix}-ssh_public_key.pem" : var.ssh_public_key_path
-  available_azs        = data.aws_ec2_instance_type_offerings.available.locations
+  available_azs        = sort(data.aws_ec2_instance_type_offerings.available.locations)
   selected_az          = length(local.available_azs) > 0 ? local.available_azs[0] : null
   certified_image_name = "opensuse-leap-16-0-harv-cloud-image.x86_64.vhd"
   certified_image_url  = "https://github.com/rancher/harvester-cloud/releases/download/latest/${local.certified_image_name}"
@@ -136,6 +136,9 @@ resource "aws_ebs_snapshot_import" "opensuse_snapshot" {
     }
   }
   depends_on = [aws_s3_object.vhd]
+  lifecycle {
+    ignore_changes = [description]
+  }
 }
 
 resource "aws_ami" "opensuse_ami" {
@@ -166,6 +169,7 @@ resource "aws_subnet" "public" {
   availability_zone       = local.available_azs[0]
   tags                    = local.common_tags
   lifecycle {
+    ignore_changes = [availability_zone]
     precondition {
       condition     = local.selected_az != null
       error_message = "No availability zones available in this region for instance type ${var.instance_type}."
@@ -256,13 +260,12 @@ resource "aws_eip_association" "eip_assoc" {
 }
 
 resource "aws_instance" "vm" {
-  ami                         = aws_ami.opensuse_ami.id
-  instance_type               = var.instance_type
-  subnet_id                   = aws_subnet.public.id
-  vpc_security_group_ids      = [aws_security_group.sg.id]
-  associate_public_ip_address = false
-  key_name                    = var.create_ssh_key_pair ? aws_key_pair.generated[0].key_name : null
-  tags                        = local.common_tags
+  ami                    = aws_ami.opensuse_ami.id
+  instance_type          = var.instance_type
+  subnet_id              = aws_subnet.public.id
+  vpc_security_group_ids = [aws_security_group.sg.id]
+  key_name               = var.create_ssh_key_pair ? aws_key_pair.generated[0].key_name : null
+  tags                   = local.common_tags
   cpu_options {
     nested_virtualization = "enabled"
   }
@@ -272,8 +275,11 @@ resource "aws_instance" "vm" {
     iops        = "16000"
     throughput  = "2000"
   }
-  instance_market_options {
-    market_type = var.spot_instance ? "spot" : null
+  dynamic "instance_market_options" {
+    for_each = var.spot_instance ? [1] : []
+    content {
+      market_type = "spot"
+    }
   }
 }
 
