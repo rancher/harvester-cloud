@@ -166,7 +166,13 @@ resource "null_resource" "harvester_node_startup" {
   provisioner "remote-exec" {
     inline = [
       "sudo mv /tmp/${basename(local.default_ipxe_script_file)} /tmp/${basename(local.create_cloud_config_file)} /tmp/${basename(local.join_cloud_config_file)} /tmp/${basename(local.harvester_startup_script_file)} /srv/www/harvester/",
-      "bash /srv/www/harvester/${basename(local.harvester_startup_script_file)}"
+      <<-EOT
+        timeout --verbose --kill-after=15s 30m bash "/srv/www/harvester/${basename(local.harvester_startup_script_file)}" || {
+          status=$?
+          echo "Harvester startup failed (exit $status). Check the Harvester VM console and the /ping endpoint." >&2
+          exit "$status"
+        }
+      EOT
     ]
     connection {
       type        = "ssh"
