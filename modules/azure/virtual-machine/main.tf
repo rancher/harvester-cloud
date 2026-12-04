@@ -43,6 +43,9 @@ resource "azurerm_resource_group" "rg" {
   name     = "${var.prefix}-rg"
   location = var.region
   tags     = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_storage_account" "vhd" {
@@ -59,6 +62,9 @@ resource "azurerm_storage_account" "vhd" {
     bypass         = ["AzureServices"]
   }
   tags = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_storage_container" "vhds" {
@@ -132,6 +138,9 @@ resource "azurerm_image" "harvester" {
     storage_type = "Standard_LRS"
   }
   tags = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_virtual_network" "vnet" {
@@ -141,6 +150,9 @@ resource "azurerm_virtual_network" "vnet" {
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
   tags                = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_subnet" "subnet" {
@@ -157,6 +169,9 @@ resource "azurerm_public_ip" "vm_ip" {
   resource_group_name = azurerm_resource_group.rg.name
   allocation_method   = "Static"
   tags                = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_network_security_group" "nsg" {
@@ -164,6 +179,9 @@ resource "azurerm_network_security_group" "nsg" {
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
   tags                = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_network_security_rule" "allow_inbound" {
@@ -220,6 +238,9 @@ resource "azurerm_network_interface" "nic" {
     public_ip_address_id          = azurerm_public_ip.vm_ip.id
   }
   tags = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_network_interface_security_group_association" "nsg_assoc" {
@@ -259,6 +280,9 @@ resource "azurerm_linux_virtual_machine" "vm" {
   source_image_id = azurerm_image.harvester.id
   custom_data     = var.startup_script != null ? base64encode(var.startup_script) : null
   tags            = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_managed_disk" "data_disk" {
@@ -270,6 +294,9 @@ resource "azurerm_managed_disk" "data_disk" {
   create_option        = "Empty"
   disk_size_gb         = var.data_disk_size
   tags                 = local.common_tags
+  lifecycle {
+    ignore_changes = [tags]
+  }
 }
 
 resource "azurerm_virtual_machine_data_disk_attachment" "data_disk_attachment" {
