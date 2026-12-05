@@ -25,6 +25,12 @@ resource "aws_key_pair" "generated" {
   public_key = tls_private_key.ssh[0].public_key_openssh
 }
 
+resource "aws_key_pair" "provided" {
+  count      = var.create_ssh_key_pair ? 0 : 1
+  key_name   = "${var.prefix}-provided-key"
+  public_key = trimspace(file(local.public_ssh_key_path))
+}
+
 resource "local_file" "private_key_pem" {
   count           = var.create_ssh_key_pair ? 1 : 0
   filename        = local.private_ssh_key_path
@@ -264,7 +270,7 @@ resource "aws_instance" "vm" {
   instance_type          = var.instance_type
   subnet_id              = aws_subnet.public.id
   vpc_security_group_ids = [aws_security_group.sg.id]
-  key_name               = var.create_ssh_key_pair ? aws_key_pair.generated[0].key_name : null
+  key_name               = var.create_ssh_key_pair ? aws_key_pair.generated[0].key_name : aws_key_pair.provided[0].key_name
   tags                   = local.common_tags
   cpu_options {
     nested_virtualization = "enabled"
@@ -308,7 +314,7 @@ resource "null_resource" "startup_configuration" {
     host        = aws_eip.static_ip.public_ip
     user        = "opensuse"
     timeout     = "5m"
-    private_key = var.create_ssh_key_pair ? tls_private_key.ssh[0].private_key_openssh : null
+    private_key = var.create_ssh_key_pair ? tls_private_key.ssh[0].private_key_openssh : file(local.private_ssh_key_path)
   }
   provisioner "file" {
     source      = var.startup_script
