@@ -497,11 +497,18 @@ WantedBy=multi-user.target
 
 6. Wait for the Harvester services to start
 
+The script waits until `https://<public_ip>/ping` has answered `pong` 15 times. If that does not happen within 30 minutes, it stops with an error and Terraform does not retrieve the kubeconfig. Check the Harvester VM console and the `/ping` endpoint.
+
 ```console
+deadline=$((SECONDS + 1800))
 attempts=0
 while [ "$attempts" -lt 15 ]; do
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    echo "Timed out after 30 minutes waiting for https://${public_ip}/ping. Check the Harvester VM console and the /ping endpoint." >&2
+    exit 1
+  fi
   ip=${public_ip}
-  response=$(curl -k -s "https://$ip/ping")
+  response=$(curl -k -s --max-time 10 "https://$ip/ping")
   if [ "$response" == "pong" ]; then
     echo "Waiting for https://$ip/ping - response: $response"
     ((attempts++))
@@ -514,7 +521,7 @@ done
 
 7. Copying the RKE2 kubeconfig from Harvester
 
-The script copies the kubeconfig over SSH into a temporary file, updates the TLS setting for external access, and moves the file into place at `/tmp/rke2.yaml`. A failed or empty copy stops the deployment and preserves any previous kubeconfig.
+The script copies the kubeconfig over SSH (30-second connection timeout) into a temporary file, updates the TLS setting for external access, and moves the file into place at `/tmp/rke2.yaml`. A failed or empty copy stops the deployment and preserves any previous kubeconfig.
 
 8. Creating additional disks if `data_disk_count` variable is > 1
 
