@@ -4,6 +4,8 @@ exec > >(sudo tee /var/log/harvester-install.log) 2>&1
 
 set -euo pipefail
 
+rm -f -- /tmp/harvester_download_done
+
 # Set SELinux to permissive permanently
 sudo setenforce 0 2>/dev/null || true
 sudo sed -i 's/^SELINUX=.*/SELINUX=permissive/' /etc/selinux/config 2>/dev/null || true
@@ -153,31 +155,60 @@ sudo curl -L -o /srv/www/harvester/harvester-${version}-amd64.iso \
     https://releases.rancher.com/harvester/${version}/harvester-${version}-amd64.iso
 echo "$${!VAR_ISO}  /srv/www/harvester/harvester-${version}-amd64.iso" | sha512sum -c -
 
-# Disk partitioning
+# Initialize new disks and reuse configured mounts on subsequent boots.
 for i in $(seq 1 "${count}"); do
-  if [[ "${disk_name}" == /dev/sd ]]; then
-    disk="${disk_name}$(printf "\x$(printf %x $((${disk_structure} + i)))")"
-    part="$${disk}1"
-  elif [[ "${disk_name}" == /dev/nvme ]]; then
-    disk="${disk_name}$${i}n1"
-    part="$${disk}p1"
-  elif [[ "${disk_name}" == /dev/nvme0 ]]; then
-    disk="${disk_name}n$((i + 1))"
-    part="$${disk}p1"
+  mount_dir="/mnt/datadisk$i"
+  if part=$(findmnt --fstab --evaluate --noheadings --output SOURCE --mountpoint "$mount_dir"); then
+    if [ ! -b "$part" ]; then
+      echo "Error: cannot resolve a single block device for $mount_dir in /etc/fstab." >&2
+      exit 1
+    fi
   else
-    echo "Error: unsupported disk type $disk_name"
-    exit 1
+    if findmnt --mountpoint "$mount_dir" >/dev/null; then
+      echo "Error: $mount_dir is mounted without a matching /etc/fstab entry." >&2
+      exit 1
+    fi
+    if [[ "${disk_name}" == /dev/sd ]]; then
+      disk="${disk_name}$(printf "\x$(printf %x $((${disk_structure} + i)))")"
+      part="$${disk}1"
+    elif [[ "${disk_name}" == /dev/nvme ]]; then
+      disk="${disk_name}$${i}n1"
+      part="$${disk}p1"
+    elif [[ "${disk_name}" == /dev/nvme0 ]]; then
+      disk="${disk_name}n$((i + 1))"
+      part="$${disk}p1"
+    else
+      echo "Error: unsupported disk type ${disk_name}." >&2
+      exit 1
+    fi
+    if [ ! -b "$disk" ]; then
+      echo "Error: disk $disk does not exist." >&2
+      exit 1
+    fi
+    if ! signatures=$(sudo wipefs --no-act --noheadings --output TYPE -- "$disk"); then
+      echo "Error: could not check signatures on $disk." >&2
+      exit 1
+    fi
+    if [ -n "$signatures" ]; then
+      echo "Error: refusing to format $disk because it already has a filesystem or partition table." >&2
+      exit 1
+    fi
+
+    echo "Partitioning disk $disk for $mount_dir..."
+    sudo parted --script "$disk" mklabel gpt
+    sudo parted --script "$disk" mkpart primary ext4 0% 100%
+    sudo mkfs.ext4 "$part"
+    uuid=$(sudo blkid --probe --match-tag UUID --output value -- "$part")
+    printf 'UUID=%s %s ext4 defaults 0 0\n' "$uuid" "$mount_dir" | sudo tee -a /etc/fstab
   fi
-  if [ -b "$${disk}" ]; then
-    echo "Partitioning and mounting disk $${disk} on /mnt/datadisk$i..."
-    sudo parted --script "$${disk}" mklabel gpt
-    sudo parted --script "$${disk}" mkpart primary ext4 0% 100%
-    sudo mkfs.ext4 "$${part}"
-    sudo mkdir -p "/mnt/datadisk$i"
-    sudo mount "$${part}" "/mnt/datadisk$i"
-    echo "$${part} /mnt/datadisk$i ext4 defaults 0 0" | sudo tee -a /etc/fstab
-  else
-    echo "Error: disk $${disk} does not exist."
+
+  if ! mounted_part=$(findmnt --noheadings --output SOURCE --mountpoint "$mount_dir"); then
+    sudo mkdir -p -- "$mount_dir"
+    sudo mount -- "$mount_dir"
+    mounted_part=$(findmnt --noheadings --output SOURCE --mountpoint "$mount_dir")
+  fi
+  if [ ! "$mounted_part" -ef "$part" ]; then
+    echo "Error: $mount_dir is mounted from $mounted_part, expected $part." >&2
     exit 1
   fi
 done
