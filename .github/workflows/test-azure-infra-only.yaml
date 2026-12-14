@@ -10,6 +10,7 @@ concurrency:
 jobs:
   azure_vm_terraform_deploy:
     runs-on: ubuntu-26.04
+    environment: azure-ci
     timeout-minutes: 30
     steps:
       - name: Checkout code
