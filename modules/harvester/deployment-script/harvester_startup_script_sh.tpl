@@ -41,11 +41,16 @@ sudo chmod 755 /etc/systemd/system/socat-proxy.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now socat-proxy.service
 
-# Wait for the Harvester services to start
+# Wait for the Harvester services to start (max 30 minutes)
+deadline=$((SECONDS + 1800))
 attempts=0
 while [ "$attempts" -lt 15 ]; do
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    echo "Timed out after 30 minutes waiting for https://${public_ip}/ping. Check the Harvester VM console and the /ping endpoint." >&2
+    exit 1
+  fi
   ip=${public_ip}
-  response=$(curl -k -s "https://$ip/ping")
+  response=$(curl -k -s --max-time 10 "https://$ip/ping")
   if [ "$response" == "pong" ]; then
     echo "Waiting for https://$ip/ping - response: $response"
     ((attempts++))
@@ -60,7 +65,7 @@ done
   kubeconfig=/tmp/rke2.yaml
   tmp_kubeconfig=$(mktemp "$kubeconfig.XXXXXX") || exit 1
   trap 'rm -f -- "$tmp_kubeconfig"' EXIT
-  if ! sudo sshpass -p "${password}" ssh -oStrictHostKeyChecking=no "rancher@192.168.122.120" \
+  if ! sudo sshpass -p "${password}" ssh -oStrictHostKeyChecking=no -oConnectTimeout=30 "rancher@192.168.122.120" \
     "sudo cat /etc/rancher/rke2/rke2.yaml" > "$tmp_kubeconfig"; then
     echo "Failed to copy the RKE2 kubeconfig from the Harvester VM." >&2
     exit 1
