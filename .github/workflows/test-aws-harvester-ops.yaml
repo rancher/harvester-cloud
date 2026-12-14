@@ -10,6 +10,7 @@ concurrency:
 jobs:
   aws_harvester_ops_test:
     runs-on: ubuntu-26.04
+    environment: aws-ci
     timeout-minutes: 60
     env:
       PREFIX: harvcloudfulltest
