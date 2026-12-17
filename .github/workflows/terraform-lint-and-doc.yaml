@@ -41,7 +41,7 @@ jobs:
           find . -name docs.md -execdir sh -c 'terraform-docs markdown table . > docs.md' \;
       # Internal PR: automatically commit and push documentation and formatting updates
       - name: Commit and push changes if any
-        if: github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'renovate/')
         run: |
           git add .
           if ! git diff --cached --quiet; then
@@ -50,6 +50,17 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "chore: auto-update terraform-docs and fmt [skip ci]" -m "Signed-off-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
             git push origin "HEAD:$GITHUB_HEAD_REF"
+          else
+            echo "All docs.md and .tf files are already up to date."
+          fi
+      # Renovate PR: renovate/** branches are writable only by the Renovate app (repository ruleset),
+      # so GITHUB_TOKEN cannot push here; only warn, docs get realigned by the next internal PR
+      - name: Check formatting and documentation (Renovate PR)
+        if: github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'renovate/')
+        run: |
+          if ! git diff --quiet; then
+            echo "::warning title=Docs Not Updated::Terraform files or docs.md need updates. Auto-commit is disabled on renovate/** branches; they will be realigned by the next internal PR."
+            git diff --stat
           else
             echo "All docs.md and .tf files are already up to date."
           fi
