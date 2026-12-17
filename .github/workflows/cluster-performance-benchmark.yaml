@@ -306,50 +306,9 @@ jobs:
           done
           cat prompt.md
       - name: Analyze benchmark with Gemini
-        id: gemini_analysis
-        working-directory: projects/google-cloud
-        run: |
-          jq -n \
-            --rawfile prompt prompt.md \
-            '{
-              contents: [
-                {
-                  parts: [
-                    {
-                      text: $prompt
-                    }
-                  ]
-                }
-              ]
-            }' > request.json
-
-          RESPONSE=$(curl -s \
-            -X POST \
-            -H "Content-Type: application/json" \
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${{ secrets.GEMINI_API_KEY }}" \
-            -d @request.json)
-
-          echo "$RESPONSE" > gemini_response.json
-
-          OUTPUT=$(jq -r '.candidates[0].content.parts[0].text // empty' gemini_response.json)
-
-          if [ -z "$OUTPUT" ]; then
-            echo "ERROR: Empty response from Gemini"
-            cat gemini_response.json
-            exit 1
-          fi
-
-          {
-            echo "output<<EOF"
-            echo "$OUTPUT"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-      - name: Publish benchmark report
-        if: always()
-        run: |
-          echo "## Harvester Cluster Performance Report" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "${{ steps.gemini_analysis.outputs.output }}" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: bash .github/scripts/gemini-report.sh projects/google-cloud/prompt.md 8192 "Harvester Cluster Performance Report"
       - name: Terraform Destroy
         if: always()
         env:
