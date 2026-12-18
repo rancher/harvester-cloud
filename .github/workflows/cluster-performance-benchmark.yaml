@@ -314,6 +314,7 @@ jobs:
             '{
               contents: [
                 {
+                  role: "user",
                   parts: [
                     {
                       text: $prompt
@@ -323,10 +324,14 @@ jobs:
               ]
             }' > request.json
 
+          TOKEN=$(gcloud auth application-default print-access-token)
+          PROJECT_ID=$(jq -r '.project_id // "cloudnative-support-01"' "$GOOGLE_APPLICATION_CREDENTIALS")
+
           RESPONSE=$(curl -s \
             -X POST \
+            -H "Authorization: Bearer $TOKEN" \
             -H "Content-Type: application/json" \
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${{ secrets.GEMINI_API_KEY }}" \
+            "https://aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/locations/global/publishers/google/models/gemini-3.8-flash:generateContent" \
             -d @request.json)
 
           echo "$RESPONSE" > gemini_response.json

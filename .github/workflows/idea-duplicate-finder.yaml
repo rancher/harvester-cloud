@@ -11,6 +11,7 @@ on:
 jobs:
   analyze-idea:
     runs-on: ubuntu-latest
+    environment: gcp-ci
     permissions:
       contents: read
       issues: read
@@ -81,6 +82,10 @@ jobs:
           done
 
           echo "$ALL_TITLES" | sed '/^$/d' > recent_titles.txt
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
       # Run Gemini directly via API
       - name: Analyze with Gemini
         id: gemini_analysis
@@ -132,6 +137,7 @@ jobs:
             '{
               contents: [
                 {
+                  role: "user",
                   parts: [
                     {
                       text: $prompt
@@ -141,10 +147,14 @@ jobs:
               ]
             }' > request.json
 
+          TOKEN=$(gcloud auth application-default print-access-token)
+          PROJECT_ID=$(jq -r '.project_id // "cloudnative-support-01"' "$GOOGLE_APPLICATION_CREDENTIALS")
+
           RESPONSE=$(curl -s \
             -X POST \
+            -H "Authorization: Bearer $TOKEN" \
             -H "Content-Type: application/json" \
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${{ secrets.GEMINI_API_KEY }}" \
+            "https://aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/locations/global/publishers/google/models/gemini-3.8-flash:generateContent" \
             -d @request.json)
 
           echo "$RESPONSE" > gemini_response.json
