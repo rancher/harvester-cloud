@@ -23,12 +23,14 @@ resource "aws_key_pair" "generated" {
   count      = var.create_ssh_key_pair ? 1 : 0
   key_name   = "${var.prefix}-key"
   public_key = tls_private_key.ssh[0].public_key_openssh
+  tags       = local.common_tags
 }
 
 resource "aws_key_pair" "provided" {
   count      = var.create_ssh_key_pair ? 0 : 1
   key_name   = "${var.prefix}-provided-key"
   public_key = trimspace(file(local.public_ssh_key_path))
+  tags       = local.common_tags
 }
 
 resource "local_file" "private_key_pem" {
@@ -76,6 +78,7 @@ resource "null_resource" "download_certified_vhd" {
 
 resource "aws_s3_bucket" "images" {
   bucket = "opensuse-vhd-${var.prefix}"
+  tags   = local.common_tags
 }
 
 resource "aws_s3_object" "vhd" {
@@ -97,6 +100,7 @@ resource "aws_iam_role" "vmimport" {
       Action = "sts:AssumeRole"
     }]
   })
+  tags = local.common_tags
 }
 
 resource "aws_iam_role_policy" "vmimport" {
@@ -141,6 +145,7 @@ resource "aws_ebs_snapshot_import" "opensuse_snapshot" {
       s3_key    = aws_s3_object.vhd.key
     }
   }
+  tags       = local.common_tags
   depends_on = [aws_s3_object.vhd]
   lifecycle {
     ignore_changes = [description]
@@ -194,6 +199,7 @@ resource "aws_route_table" "public" {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.gateway.id
   }
+  tags = local.common_tags
 }
 
 resource "aws_route_table_association" "assoc" {
@@ -258,6 +264,7 @@ resource "aws_security_group" "sg" {
 
 resource "aws_eip" "static_ip" {
   domain = "vpc"
+  tags   = local.common_tags
 }
 
 resource "aws_eip_association" "eip_assoc" {
