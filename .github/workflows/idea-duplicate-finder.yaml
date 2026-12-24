@@ -86,9 +86,7 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           credentials_json: ${{ secrets.GCP_CREDENTIALS }}
-      # Run Gemini directly via API
-      - name: Analyze with Gemini
-        id: gemini_analysis
+      - name: Build Gemini prompt
         run: |
           cat > prompt_template.txt <<'EOF'
           You are analyzing a GitHub issue in the context of the harvester-cloud project.
@@ -131,53 +129,6 @@ jobs:
           cat prompt_template.txt issue_data.txt > full_prompt.txt
           echo -e "\nOther issue titles in repo:\n---" >> full_prompt.txt
           cat recent_titles.txt >> full_prompt.txt
-
-          jq -n \
-            --rawfile prompt full_prompt.txt \
-            '{
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    {
-                      text: $prompt
-                    }
-                  ]
-                }
-              ]
-            }' > request.json
-
-          TOKEN=$(gcloud auth application-default print-access-token)
-          PROJECT_ID=$(jq -r '.project_id // "cloudnative-support-01"' "$GOOGLE_APPLICATION_CREDENTIALS")
-
-          RESPONSE=$(curl -s \
-            -X POST \
-            -H "Authorization: Bearer $TOKEN" \
-            -H "Content-Type: application/json" \
-            "https://aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/locations/global/publishers/google/models/gemini-3.8-flash:generateContent" \
-            -d @request.json)
-
-          echo "$RESPONSE" > gemini_response.json
-
-          OUTPUT=$(jq -r '.candidates[0].content.parts[0].text // empty' gemini_response.json)
-
-          if [ -z "$OUTPUT" ]; then
-            echo "ERROR: Empty response from Gemini"
-            cat gemini_response.json
-            exit 1
-          fi
-
-          {
-            echo "output<<EOF"
-            echo "$OUTPUT"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-      # Publish Gemini report to workflow summary
-      - name: Publish Report
-        if: always()
-        env:
-          REPORT: ${{ steps.gemini_analysis.outputs.output }}
-        run: |
-          echo "## Gemini Idea Analysis Report" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+      # Run Gemini on Vertex AI and publish the report to the workflow summary
+      - name: Analyze with Gemini
+        run: bash .github/scripts/gemini-report.sh full_prompt.txt 8192 "Gemini Idea Analysis Report"

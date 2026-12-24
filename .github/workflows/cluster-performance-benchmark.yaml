@@ -305,56 +305,9 @@ jobs:
             echo "" >> prompt.md
           done
           cat prompt.md
+      # Run Gemini on Vertex AI and publish the report to the workflow summary
       - name: Analyze benchmark with Gemini
-        id: gemini_analysis
-        working-directory: projects/google-cloud
-        run: |
-          jq -n \
-            --rawfile prompt prompt.md \
-            '{
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    {
-                      text: $prompt
-                    }
-                  ]
-                }
-              ]
-            }' > request.json
-
-          TOKEN=$(gcloud auth application-default print-access-token)
-          PROJECT_ID=$(jq -r '.project_id // "cloudnative-support-01"' "$GOOGLE_APPLICATION_CREDENTIALS")
-
-          RESPONSE=$(curl -s \
-            -X POST \
-            -H "Authorization: Bearer $TOKEN" \
-            -H "Content-Type: application/json" \
-            "https://aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/locations/global/publishers/google/models/gemini-3.8-flash:generateContent" \
-            -d @request.json)
-
-          echo "$RESPONSE" > gemini_response.json
-
-          OUTPUT=$(jq -r '.candidates[0].content.parts[0].text // empty' gemini_response.json)
-
-          if [ -z "$OUTPUT" ]; then
-            echo "ERROR: Empty response from Gemini"
-            cat gemini_response.json
-            exit 1
-          fi
-
-          {
-            echo "output<<EOF"
-            echo "$OUTPUT"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-      - name: Publish benchmark report
-        if: always()
-        run: |
-          echo "## Harvester Cluster Performance Report" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "${{ steps.gemini_analysis.outputs.output }}" >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/gemini-report.sh projects/google-cloud/prompt.md 16384 "Harvester Cluster Performance Report"
       - name: Terraform Destroy
         if: always()
         env:
