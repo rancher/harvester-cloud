@@ -1,7 +1,7 @@
 locals {
   private_ssh_key_path = var.ssh_private_key_path == null ? "${path.cwd}/${var.prefix}-ssh_private_key.pem" : var.ssh_private_key_path
   public_ssh_key_path  = var.ssh_public_key_path == null ? "${path.cwd}/${var.prefix}-ssh_public_key.pem" : var.ssh_public_key_path
-  tcp_ports            = ["8443", "443"]
+  tcp_ports            = ["8443"]
   udp_ports            = ["8472", "68"]
   instance_count       = 1
   ssh_username         = "opensuse"
@@ -75,7 +75,7 @@ resource "google_compute_firewall" "management_plane" {
   network = var.vpc == null ? google_compute_network.vpc[0].name : var.vpc
   allow {
     protocol = "tcp"
-    ports    = ["22", "6443", "6080"]
+    ports    = ["22", "443", "6443", "6080"]
   }
   source_ranges = var.public_ip_source_addresses
   target_tags   = [var.prefix]

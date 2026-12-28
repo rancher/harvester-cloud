@@ -1,7 +1,7 @@
 locals {
   private_ssh_key_path = var.ssh_private_key_path == null ? "${path.cwd}/${var.prefix}-ssh_private_key.pem" : var.ssh_private_key_path
   public_ssh_key_path  = var.ssh_public_key_path == null ? "${path.cwd}/${var.prefix}-ssh_public_key.pem" : var.ssh_public_key_path
-  tcp_ports            = ["443", "2379", "2380", "2381", "10010", "2112", "30000-32767", "3260", "5900", "6080", "6444", "8181", "8443", "8444", "9091", "9099", "9345", "9796", "10245", "10246-10249", "10250", "10251", "10252", "10256", "10257", "10258", "10259"]
+  tcp_ports            = ["2379", "2380", "2381", "10010", "2112", "30000-32767", "3260", "5900", "6080", "6444", "8181", "8443", "8444", "9091", "9099", "9345", "9796", "10245", "10246-10249", "10250", "10251", "10252", "10256", "10257", "10258", "10259"]
   udp_ports            = ["68", "8472"]
   instance_count       = 1
   instance_os_type     = "opensuse"
@@ -111,6 +111,11 @@ resource "digitalocean_firewall" "harvester_firewall" {
   inbound_rule {
     protocol         = "tcp"
     port_range       = "22"
+    source_addresses = var.public_ip_source_addresses
+  }
+  inbound_rule {
+    protocol         = "tcp"
+    port_range       = "443"
     source_addresses = var.public_ip_source_addresses
   }
   inbound_rule {

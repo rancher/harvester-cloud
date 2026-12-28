@@ -497,17 +497,17 @@ WantedBy=multi-user.target
 
 6. Wait for the Harvester services to start
 
-The script waits until `https://<public_ip>/ping` has answered `pong` 15 times. If that does not happen within 30 minutes, it stops with an error and Terraform does not retrieve the kubeconfig. Check the Harvester VM console and the `/ping` endpoint.
+The script waits until `https://127.0.0.1/ping` has answered `pong` 15 times. If that does not happen within 30 minutes, it stops with an error and Terraform does not retrieve the kubeconfig. Check the Harvester VM console and the `/ping` endpoint.
 
 ```console
 deadline=$((SECONDS + 1800))
 attempts=0
 while [ "$attempts" -lt 15 ]; do
   if [ "$SECONDS" -ge "$deadline" ]; then
-    echo "Timed out after 30 minutes waiting for https://${public_ip}/ping. Check the Harvester VM console and the /ping endpoint." >&2
+    echo "Timed out after 30 minutes waiting for https://127.0.0.1/ping. Check the Harvester VM console and the /ping endpoint." >&2
     exit 1
   fi
-  ip=${public_ip}
+  ip=127.0.0.1
   response=$(curl -k -s --max-time 10 "https://$ip/ping")
   if [ "$response" == "pong" ]; then
     echo "Waiting for https://$ip/ping - response: $response"

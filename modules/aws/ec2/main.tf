@@ -233,11 +233,11 @@ resource "aws_security_group" "sg" {
     cidr_blocks = var.public_ip_source_addresses
   }
   ingress {
-    description = "Allow public HTTPS inbound access to nodes"
+    description = "Allow inbound HTTPS access restricted to CIDR list"
     from_port   = "443"
     to_port     = "443"
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.public_ip_source_addresses
   }
   ingress {
     description = "Allow inbound WebSocket access restricted to CIDR list"
