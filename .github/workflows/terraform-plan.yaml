@@ -23,7 +23,7 @@ jobs:
         with:
           terraform_version: "v1.17.3"
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           credentials_json: ${{ secrets.GCP_CREDENTIALS }}
       - name: Initialize Terraform
@@ -51,7 +51,7 @@ jobs:
         with:
           terraform_version: "v1.17.3"
       - name: Authenticate to Azure
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           creds: '${{ secrets.AZURE_CREDENTIALS }}'
       - name: Initialize Terraform
